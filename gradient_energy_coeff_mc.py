@@ -182,18 +182,20 @@ def run_gradient_energy_coefficients_monte_carlo(
             ks_to_sample_amplitudes_of_occupation.shape
         )
 
+        # Note that rows are sublattices and columns indicate ks
         average_amplitudes_of_occupation_by_sublattices = np.zeros(
             (
                 len(prim.xtal_prim.occ_dof()),
                 ks_to_sample_amplitudes_of_occupation.shape[0],
             )
         )
-        # average_variance_of_amplitudes_of_occupation_by_sublattices = np.zeros(
-        #    (
-        #        len(prim.xtal_prim.occ_dof()),
-        #        ks_to_sample_amplitudes_of_occupation.shape[0],
-        #    )
-        # )
+
+        # Note that rows are ks and each element in one row is the sublattices
+        average_variance_of_amplitudes_of_occupation_by_sublattices = []
+        for _ in range(len(ks_to_sample_amplitudes_of_occupation)):
+            average_variance_of_amplitudes_of_occupation_by_sublattices.append(
+                np.zeros((len(prim.xtal_prim.occ_dof()), len(prim.xtal_prim.occ_dof())))
+            )
 
     # =======================================================================================
     # ====Define initial potential_energy_per_supercell======================================
@@ -305,19 +307,6 @@ def run_gradient_energy_coefficients_monte_carlo(
 
             # sample amplitudes of occupation using Fourier transforms
             if sample_amplitudes_of_occupation:
-                # amplitudes_of_occupation = np.sum(
-                #    [
-                #        np.cos(
-                #            2
-                #            * np.pi
-                #            * ks_to_sample_amplitudes_of_occupation
-                #            * convert.l_to_cart(l)[2]
-                #        )
-                #        * config_dof_values.occupation()[l]
-                #        for l in range(convert.l_size())
-                #    ],
-                #    axis=0,
-                # ) / (convert.l_size())
                 amplitudes_of_occupation = np.zeros(
                     ks_to_sample_amplitudes_of_occupation.shape
                 )
@@ -353,10 +342,35 @@ def run_gradient_energy_coefficients_monte_carlo(
                     amplitudes_of_occupation_by_sublattices
                 )
 
-                # average_variance_of_amplitudes_of_occupation_by_sublattices += (
-                #    amplitudes_of_occupation_by_sublattice
-                #    * amplitudes_of_occupation_by_sublattice
-                # )
+                # For every k you're doing fourier transformations:
+                for k_indx, _ in enumerate(ks_to_sample_amplitudes_of_occupation):
+                    variance_matrix = np.zeros(
+                        (
+                            amplitudes_of_occupation_by_sublattices[:, k_indx].shape[0],
+                            amplitudes_of_occupation_by_sublattices[:, k_indx].shape[0],
+                        )
+                    )
+
+                    # The variance matrix here is:
+                    # [[ p(1)_k * p(1)_k,   p(1)_k * p(2)_k,
+                    #    p(2)_k * p(1)_k,   p(2)_k * p(2)_k ]]
+                    for i_sub_indx, b_k_sub_i in enumerate(
+                        amplitudes_of_occupation_by_sublattices[:, k_indx]
+                    ):
+                        for j_sub_indx, b_k_sub_j in enumerate(
+                            amplitudes_of_occupation_by_sublattices[:, k_indx]
+                        ):
+                            variance_matrix[i_sub_indx, j_sub_indx] = (
+                                b_k_sub_i * b_k_sub_j
+                            )
+
+                    # The variance matrix is added to the running average here
+                    # at the end of the MC loop what you get is
+                    # [[ \sum_passes{p(1)_k * p(1)_k} , \sum_passes{p(1)_k * p(2)_k},
+                    #    \sum_passes{p(2)_k * p(1)_k} , \sum_passes{p(2)_k * p(2)_k}]]
+                    average_variance_of_amplitudes_of_occupation_by_sublattices[
+                        k_indx
+                    ] += variance_matrix
 
     # =======================================================================================
     # ====Average out========================================================================
@@ -419,10 +433,53 @@ def run_gradient_energy_coefficients_monte_carlo(
         results["average_amplitudes_of_occupation_by_sublattices"] = (
             average_amplitudes_of_occupation_by_sublattices.tolist()
         )
+
+        # for every k; calculate the average variance of amplitudes by sublattice
+        for k_indx, _ in enumerate(ks_to_sample_amplitudes_of_occupation):
+
+            # this is the matrix that defines the following qunatity
+            # [[ <p(1)_k * p(1)_k>,   <p(1)_k * p(2)_k>,
+            #    <p(2)_k * p(1)_k>,   <p(2)_k * p(2)_k> ]]
+
+            average_variance_of_amplitudes_of_occupation_by_sublattices[k_indx] = (
+                average_variance_of_amplitudes_of_occupation_by_sublattices[k_indx]
+                / (num_passes - equilibrium_passes)
+            )
+
+            # now you need to subtract out the matrix that defines the following qunatity
+            # [[ <p(1)_k> * <p(1)_k>,   <p(1)_k> * p(2)_k>,
+            #    <p(2)_k> * <p(1)_k>,   <p(2)_k> * p(2)_k> ]]
+            quantity_to_subtract = np.zeros(
+                (
+                    average_amplitudes_of_occupation_by_sublattices[:, k_indx].shape[0],
+                    average_amplitudes_of_occupation_by_sublattices[:, k_indx].shape[0],
+                )
+            )
+            for (
+                i_sub_indx,
+                avg_b_k_sub_i,
+            ) in enumerate(average_amplitudes_of_occupation_by_sublattices[:, k_indx]):
+                for j_sub_indx, avg_b_k_sub_j in enumerate(
+                    average_amplitudes_of_occupation_by_sublattices[:, k_indx]
+                ):
+                    quantity_to_subtract[i_sub_indx, j_sub_indx] = (
+                        avg_b_k_sub_i * avg_b_k_sub_j
+                    )
+
+            average_variance_of_amplitudes_of_occupation_by_sublattices[
+                k_indx
+            ] -= quantity_to_subtract
+
+        results["average_variance_of_amplitudes_of_occupation_by_sublattices"] = [
+            quantity_by_k.tolist()
+            for quantity_by_k in average_variance_of_amplitudes_of_occupation_by_sublattices
+        ]
+
     else:
         results["average_amplitudes_of_occupation"] = None
         results["average_variance_of_amplitudes_of_occupation"] = None
         results["average_amplitudes_of_occupation_by_sublattices"] = None
+        results["average_variance_of_amplitudes_of_occupation_by_sublattices"] = None
 
     with open(output_file_name, "w") as f:
         json.dump(results, f)
