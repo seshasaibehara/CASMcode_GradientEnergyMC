@@ -231,7 +231,7 @@ def run_gradient_energy_coefficients_monte_carlo(
 
             # get rand_l zcoord to get the parametric chemical potential to use
             # if b = 0 use the cart_coord z as is at b,i,j,k of rand_l
-            # if b = 1 use the cart_coord of 0,i,j,k of rand_l
+            # if b = 1 use the cart_coord of z at 0,i,j,k of rand_l
             bijk_at_randl = convert.l_to_bijk(rand_l).to_list()
             if bijk_at_randl[0] == 0:
                 cart_coords = convert.l_to_cart(rand_l)
@@ -453,13 +453,13 @@ def run_gradient_energy_coefficients_monte_carlo(
             for val in average_amplitudes_of_occupation_sine_plus_cosine
         ]
 
-        results["average_variance_of_amplitudes_of_occupation_cosine"] = (
+        results["average_intensity_of_structure_factor_cosine"] = (
             average_variance_of_amplitudes_of_occupation_cosine.tolist()
         )
-        results["average_variance_of_amplitudes_of_occupation_sine"] = (
+        results["average_intensity_of_structure_factor_sine"] = (
             average_variance_of_amplitudes_of_occupation_sine.tolist()
         )
-        results["average_variance_of_amplitudes_of_occupation_sine_plus_cosine"] = [
+        results["average_intensity_of_structure_factor_sine_plus_cosine"] = [
             (val.real, val.imag)
             for val in average_variance_of_amplitudes_of_occupation_sine_plus_cosine
         ]
@@ -468,9 +468,9 @@ def run_gradient_energy_coefficients_monte_carlo(
         results["average_amplitudes_of_occupation_cosine"] = None
         results["average_amplitudes_of_occupation_sine"] = None
         results["average_amplitudes_of_occupation_sine_plus_cosine"] = None
-        results["average_variance_of_amplitudes_of_occupation_cosine"] = None
-        results["average_variance_of_amplitudes_of_occupation_sine"] = None
-        results["average_variance_of_amplitudes_of_occupation_sine_plus_cosine"] = None
+        results["average_intensity_of_structure_factor_cosine"] = None
+        results["average_intensity_of_structure_factor_sine"] = None
+        results["average_intensity_of_structure_factor_sine_plus_cosine"] = None
 
     with open(output_file_name, "w") as f:
         json.dump(results, f)

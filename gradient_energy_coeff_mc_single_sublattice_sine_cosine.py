@@ -440,13 +440,13 @@ def run_gradient_energy_coefficients_monte_carlo(
             for val in average_amplitudes_of_occupation_sine_plus_cosine
         ]
 
-        results["average_variance_of_amplitudes_of_occupation_cosine"] = (
+        results["average_intensity_of_structure_factor_cosine"] = (
             average_variance_of_amplitudes_of_occupation_cosine.tolist()
         )
-        results["average_variance_of_amplitudes_of_occupation_sine"] = (
+        results["average_intensity_of_structure_factor_sine"] = (
             average_variance_of_amplitudes_of_occupation_sine.tolist()
         )
-        results["average_variance_of_amplitudes_of_occupation_sine_plus_cosine"] = [
+        results["average_intensity_of_structure_factor_sine_plus_cosine"] = [
             (val.real, val.imag)
             for val in average_variance_of_amplitudes_of_occupation_sine_plus_cosine
         ]
@@ -455,9 +455,9 @@ def run_gradient_energy_coefficients_monte_carlo(
         results["average_amplitudes_of_occupation_cosine"] = None
         results["average_amplitudes_of_occupation_sine"] = None
         results["average_amplitudes_of_occupation_sine_plus_cosine"] = None
-        results["average_variance_of_amplitudes_of_occupation_cosine"] = None
-        results["average_variance_of_amplitudes_of_occupation_sine"] = None
-        results["average_variance_of_amplitudes_of_occupation_sine_plus_cosine"] = None
+        results["average_intensity_of_structure_factor_cosine"] = None
+        results["average_intensity_of_structure_factor_sine"] = None
+        results["average_intensity_of_structure_factor_sine_plus_cosine"] = None
 
     with open(output_file_name, "w") as f:
         json.dump(results, f)
